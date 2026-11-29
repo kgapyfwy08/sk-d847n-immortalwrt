@@ -1,0 +1,6 @@
+build/
+out/
+*.itb
+*.jffs2
+*.bin
+!files/lib/firmware/mediatek/mt7916_eeprom_default.bin

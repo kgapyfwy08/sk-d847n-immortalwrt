@@ -1,0 +1,51 @@
+#!/bin/sh /etc/rc.common
+
+# Extract per-unit factory MT7916 RF calibration EEPROM from stock wlan partition (mtd8)
+# and load the mt7915e Wi-Fi 6 driver.
+START=09
+
+EEPROM_DST="/lib/firmware/mediatek/mt7916_eeprom.bin"
+EEPROM_FALLBACK="/lib/firmware/mediatek/mt7916_eeprom_default.bin"
+WLAN_DEV="/dev/mtdblock8"
+MNT_DIR="/tmp/wl_eeprom"
+MOD_DIR="/lib/modules/$(uname -r)"
+
+check_magic() {
+	[ -f "$1" ] || return 1
+	[ "$(hexdump -n 2 -e '2/1 "%02x"' "$1" 2>/dev/null)" = "1679" ]
+}
+
+load_mod() {
+	local name="$1"
+	local mod_name="${name//-/_}"
+	grep -q "^${mod_name} " /proc/modules 2>/dev/null && return 0
+	[ -f "$MOD_DIR/${name}.ko" ] && insmod "$MOD_DIR/${name}.ko"
+}
+
+start() {
+	mkdir -p /lib/firmware/mediatek
+
+	if ! check_magic "$EEPROM_DST"; then
+		if [ -b "$WLAN_DEV" ]; then
+			mkdir -p "$MNT_DIR"
+			if mount -t jffs2 -o ro "$WLAN_DEV" "$MNT_DIR" 2>/dev/null; then
+				if check_magic "$MNT_DIR/MT7916_EEPROM.bin"; then
+					dd if="$MNT_DIR/MT7916_EEPROM.bin" of="$EEPROM_DST" bs=4096 count=1 2>/dev/null
+					sync
+					logger -t mt7916-eeprom "Extracted factory MT7916 calibration EEPROM from $WLAN_DEV"
+				fi
+				umount "$MNT_DIR" 2>/dev/null
+			fi
+			rmdir "$MNT_DIR" 2>/dev/null
+		fi
+
+		if ! check_magic "$EEPROM_DST" && [ -f "$EEPROM_FALLBACK" ]; then
+			cp "$EEPROM_FALLBACK" "$EEPROM_DST"
+			logger -t mt7916-eeprom "Factory EEPROM unavailable, using default fallback"
+		fi
+	fi
+
+	load_mod mt76
+	load_mod mt76-connac-lib
+	load_mod mt7915e
+}
