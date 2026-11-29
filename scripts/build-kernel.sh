@@ -32,10 +32,8 @@ for p in "$WORK_DIR/ponwrt-build/kernel-patches/7.3"/*.patch \
 	patch -d "$KSRC" -p1 -N --batch < "$p"
 done
 
-# Apply SK-D840N base DTS overlay if present
-if [ -f "$WORK_DIR/ponwrt-build/scripts/apply-sk-overlay-73.sh" ]; then
-	bash "$WORK_DIR/ponwrt-build/scripts/apply-sk-overlay-73.sh" "$KSRC" || true
-fi
+# Apply SK-D840N 7.3 board layer (kernel-overlays-73, unim.c, verified mcode_intel.bin)
+sh "$WORK_DIR/ponwrt-build/tools/apply-sk-overlay-73.sh" "$KSRC"
 
 # Apply SK-D847N PCIe pinctrl & DWC host driver patches
 patch -d "$KSRC" -p1 -N --batch < "$ROOT_DIR/kernel/patches/0001-pinctrl-zx279133-add-pcie0-pcie1-mux.patch"
@@ -46,17 +44,8 @@ if ! grep -q "zx279133-sk-d847n-flash.dtb" "$KSRC/arch/arm64/boot/dts/zte/Makefi
 	echo "dtb-y += zx279133-sk-d847n-flash.dtb" >> "$KSRC/arch/arm64/boot/dts/zte/Makefile"
 fi
 
-echo "=== 3. Fetch built-in firmware blobs (mcode, regulatory.db, MT7916) ==="
-mkdir -p "$KSRC/firmware/zte/zx279133" "$KSRC/firmware/mediatek"
-
-# NPPT microcode from ponwrt-build / cnjn
-MCODE_SRC="$(find "$WORK_DIR/ponwrt-build" -name 'mcode_intel.bin' | head -n1 || true)"
-if [ -n "$MCODE_SRC" ]; then
-	cp "$MCODE_SRC" "$KSRC/firmware/zte/zx279133/mcode_intel.bin"
-else
-	curl -fL "https://raw.githubusercontent.com/cnjn/immortalwrt/sr1010-zx279133/target/linux/zte/files/firmware/zte/zx279133/mcode_intel.bin" \
-		-o "$KSRC/firmware/zte/zx279133/mcode_intel.bin"
-fi
+echo "=== 3. Fetch built-in firmware blobs (regulatory.db, MT7916) ==="
+mkdir -p "$KSRC/firmware/mediatek"
 
 # Unsigned regulatory.db + MT7916 firmware from kernel.org
 curl -fL "https://git.kernel.org/pub/scm/linux/kernel/git/wens/wireless-regdb.git/plain/regulatory.db" \
