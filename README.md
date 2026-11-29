@@ -12,8 +12,9 @@
 | --- | --- | --- |
 | CPU / 内存 / NAND | 正常 | ZX279133 2x Cortex-A53 @ 1.0 GHz, 512 MiB DDR3, 256 MiB SPI-NAND |
 | 有线网络 | 正常 | 1x 2.5G (RTL8226, LAN1) + 3x 1G (内置交换机 LAN2-4), 默认全口桥接 `br-lan` (`192.168.1.1`) |
+| 有线硬件加速 (NPU Flow Offload) | 正常 | 内建 `nftables` + `nft_flow_offload` + 中兴 `ZX279133_FNOFFLOAD`, `fw4` 默认开启 `flags offload` 硬件流表卸载 (`eth0`, `lan0-4`) |
 | PCIe 控制器 | 正常 | 逆向原厂 4.19 实现的全新 `pcie-zx279133` 主线驱动 (`pcie0` Gen2 x1 `5.0 GT/s` + `pcie1` Gen1 x1 `2.5 GT/s`) |
-| Wi-Fi 6 (MT7916AN) | 正常 | 2.4 GHz (HE20) + 5 GHz (HE80, `CN` 国家码已解锁), 开箱即用 |
+| Wi-Fi 6 (MT7916AN) | 正常 | 2.4 GHz (HE20) + 5 GHz (HE80, `CN` 国家码已解锁), 开箱即用 (注: 非联发科 SoC 故无 WED, 由 MT7916 片内 WA/WM 协处理器协助转发) |
 | 本机出厂射频校准 & MAC | 自动 | 首次开机自动从原厂 `mtd8 (wlan)` 只读提取本机 `MT7916_EEPROM.bin` (4 KiB), 保留本机独立射频校准参数与真实 MAC |
 | 硬件 `reboot` | 正常 | 已启用 `watchdog0`, 执行 `reboot -f` 可完整硬件复位 |
 | LuCI Web / SSH | 正常 | ImmortalWrt 25.12.1 (`http://192.168.1.1`, `root` 默认无密码) |
@@ -44,11 +45,11 @@
    setenv ipaddr 192.168.1.1
    setenv serverip 192.168.1.101
    ```
-3. 刷入内核 FIT 镜像到 `kernel1` (`0x2200000`, 擦写大小 `0x900000` = 9 MiB, 若后续版本内核大于 9 MiB 请按 128 KiB 对齐适当调大):
+3. 刷入内核 FIT 镜像到 `kernel1` (`0x2200000`, 擦写大小 `0xa00000` = 10 MiB, 留有充足余量):
    ```text
    tftpboot 0x88000000 sk-d847n-kernel.itb
-   nand erase 0x2200000 0x900000
-   nand write 0x88000000 0x2200000 0x900000
+   nand erase 0x2200000 0xa00000
+   nand write 0x88000000 0x2200000 0xa00000
    ```
 4. 刷入 ImmortalWrt 根文件系统到 `plugin_data` (`0x9c00000`, 擦除 `0x2000000` = 32 MiB 空间, 写入 `0x800000` = 8 MiB):
    ```text
@@ -59,7 +60,7 @@
    *(注: 请根据 `tftpboot` 实际返回的 `Bytes transferred` 确认写入长度, 向上对齐到 `0x20000` (128 KiB) 即可, 当前 `sk-d847n-rootfs.jffs2` 约 7.4 MiB, 用 `0x800000` 刚好覆盖.)*
 5. 配置双系统环境变量并保存:
    ```text
-   setenv boot_imm 'nand read 0x88000000 0x2200000 0x900000; bootm 0x88000000'
+   setenv boot_imm 'nand read 0x88000000 0x2200000 0xa00000; bootm 0x88000000'
    setenv boot_stock 'zxboot'
    setenv bootcmd 'run boot_imm'
    saveenv
