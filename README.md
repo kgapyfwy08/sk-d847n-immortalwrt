@@ -11,6 +11,7 @@
 | 模块 | 状态 | 说明 |
 | --- | --- | --- |
 | CPU / 内存 / NAND | 正常 | ZX279133 2x Cortex-A53 @ 1.0 GHz, 512 MiB DDR3, 256 MiB SPI-NAND |
+| 文件系统 (UBI + SquashFS) | 正常 | 标准 SPI-NAND 方案: `SquashFS-XZ` 只读根 (`/rom`, 4.5 MiB) + `UBIFS` 自动扩容可写 `/overlay` (75 MiB), 支持坏块跳过、磨损均衡与 `firstboot` 恢复出厂 |
 | 有线网络 | 正常 | 1x 2.5G (RTL8226, LAN1) + 3x 1G (内置交换机 LAN2-4), 默认全口桥接 `br-lan` (`192.168.1.1`) |
 | 有线硬件加速 (NPU Flow Offload) | 正常 | 内建 `nftables` + `nft_flow_offload` + 中兴 `ZX279133_FNOFFLOAD`, `fw4` 默认开启 `flags offload` 硬件流表卸载 (`eth0`, `lan0-4`) |
 | PCIe 控制器 | 正常 | 逆向原厂 4.19 实现的全新 `pcie-zx279133` 主线驱动 (`pcie0` Gen2 x1 `5.0 GT/s` + `pcie1` Gen1 x1 `2.5 GT/s`) |
@@ -30,7 +31,7 @@
 4. **电脑网线与 TFTP**:
    - 网线连接电脑与光猫 **2.5G 网口 (LAN1)**;
    - 将电脑网卡 IP 设为 `192.168.1.101/24`;
-   - 启动 TFTP 服务器, 并将 Release 中的 `sk-d847n-kernel.itb` 和 `sk-d847n-rootfs.jffs2` 放入 TFTP 根目录;
+   - 启动 TFTP 服务器, 并将 Release 中的 `sk-d847n-kernel.itb` 和 `sk-d847n-rootfs.ubi` 放入 TFTP 根目录;
    - 刷机前请核对 `SHA256SUMS`.
 
 ---
@@ -51,13 +52,14 @@
    nand erase 0x2200000 0xa00000
    nand write 0x88000000 0x2200000 0xa00000
    ```
-4. 刷入 ImmortalWrt 根文件系统到 `plugin_data` (`0x9c00000`, 擦除 `0x2000000` = 32 MiB 空间, 写入 `0x800000` = 8 MiB):
+4. 刷入 ImmortalWrt UBI 根文件系统到 `plugin_data` (`0x9c00000`):
+   > **重要**: 首次刷入 UBI (或从旧版 JFFS2 升级到 v1.1.0+ UBI) 时, 必须完整擦除整个 96 MiB 分区 (`0x6000000`), 避免残留数据干扰 UBI 扫描!
    ```text
-   tftpboot 0x88000000 sk-d847n-rootfs.jffs2
-   nand erase 0x9c00000 0x2000000
-   nand write 0x88000000 0x9c00000 0x800000
+   tftpboot 0x88000000 sk-d847n-rootfs.ubi
+   nand erase 0x9c00000 0x6000000
+   nand write 0x88000000 0x9c00000 0x680000
    ```
-   *(注: 请根据 `tftpboot` 实际返回的 `Bytes transferred` 确认写入长度, 向上对齐到 `0x20000` (128 KiB) 即可, 当前 `sk-d847n-rootfs.jffs2` 约 7.4 MiB, 用 `0x800000` 刚好覆盖.)*
+   *(注: 请根据 `tftpboot` 实际返回的 `Bytes transferred` 确认写入长度, 向上对齐到 `0x20000` (128 KiB) 即可, 当前 `sk-d847n-rootfs.ubi` 为 6.5 MiB = `0x680000`.)*
 5. 配置双系统环境变量并保存:
    ```text
    setenv boot_imm 'nand read 0x88000000 0x2200000 0xa00000; bootm 0x88000000'
@@ -112,22 +114,25 @@
 | `mtd7` | `middleware` | `0x5400000` | 4 MiB | read-only | 原厂中间件 |
 | `mtd8` | `wlan` | `0x5800000` | 4 MiB | read-only | **原厂 `MT7916_EEPROM.bin` 出厂 RF 校准数据** |
 | `mtd9-12` | `phoneapp` / `osgi` | `0x5c00000` | 64 MiB | read-only | 原厂插件分区 |
-| `mtd13` | `root` (`plugin_data`) | `0x9c00000` | 96 MiB | rw | **ImmortalWrt JFFS2 根文件系统 (`sk-d847n-rootfs.jffs2`)** |
+| `mtd13` | `root` (`plugin_data`) | `0x9c00000` | 96 MiB | rw | **ImmortalWrt UBI 根文件系统 (`sk-d847n-rootfs.ubi`, SquashFS-XZ + UBIFS overlay)** |
 | `mtd14` | `awifi` | `0xfc00000` | 4 MiB | read-only | 原厂分区 |
 
 ---
 
-## 自行编译内核
+## 自行编译固件
 
-本仓库内置 [scripts/build-kernel.sh](scripts/build-kernel.sh) 与 GitHub Actions CI ([.github/workflows/build.yml](.github/workflows/build.yml)), 在 Ubuntu / Fedora 下安装 `aarch64-linux-gnu-gcc` 与 `u-boot-tools` (`mkimage`) 后直接执行:
+本仓库内置 [scripts/build-kernel.sh](scripts/build-kernel.sh)、[scripts/build-rootfs.sh](scripts/build-rootfs.sh) 与 GitHub Actions CI ([.github/workflows/build.yml](.github/workflows/build.yml)), 在 Ubuntu / Fedora 下安装 `aarch64-linux-gnu-gcc`、`u-boot-tools`、`squashfs-tools`、`mtd-utils` 与 `qemu-user-static` 后直接执行:
 
 ```bash
 ./scripts/build-kernel.sh
+./scripts/build-rootfs.sh
 ```
 
 编译产物位于 `out/` 目录:
 - `out/sk-d847n-kernel.itb`
+- `out/sk-d847n-rootfs.ubi`
 - `out/sk-d847n-mt7915e-modules-7.3.4.tar.gz`
+- `out/SHA256SUMS`
 
 关于 ZX279133 PCIe 控制器逆向寄存器细节, 可查阅 [docs/zx279133_pcie_spec.md](docs/zx279133_pcie_spec.md).
 
