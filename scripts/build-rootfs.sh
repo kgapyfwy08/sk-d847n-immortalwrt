@@ -7,8 +7,9 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/build}"
 OUT_DIR="${OUT_DIR:-$ROOT_DIR/out}"
 KVER="7.3.4"
 
-# ImmortalWrt 25.12.1 aarch64_cortex-a53 Wi-Fi 6 AP packages
+# ImmortalWrt 25.12.1 aarch64_cortex-a53 Wi-Fi 6 AP + UBI sysupgrade packages
 APK_BASE_URL="https://downloads.immortalwrt.org/releases/25.12.1/packages/aarch64_cortex-a53/base"
+APK_UBI_URL="https://downloads.immortalwrt.org/releases/25.12.1/targets/mediatek/filogic/packages/ubi-utils-2.3.0-r1.apk"
 WIFI_APKS=(
 	"libnl-tiny1-2025.12.02~40493a65-r1.apk"
 	"iw-6.17-r1.apk"
@@ -45,12 +46,15 @@ mkdir -p "$RFS"
 # Unpack cpio.gz without creating device nodes (mksquashfs adds /dev/console and /dev/null)
 gzip -dc "$WORK_DIR/base-rootfs.cpio.gz" | (cd "$RFS" && cpio -idmu --no-absolute-filenames 2>/dev/null || true)
 
-echo "=== 2. Fetch and install ImmortalWrt 25.12.1 Wi-Fi 6 APK packages ==="
+echo "=== 2. Fetch and install ImmortalWrt 25.12.1 Wi-Fi 6 + ubi-utils APK packages ==="
 for apk in "${WIFI_APKS[@]}"; do
 	if [ ! -f "$WORK_DIR/apks/$apk" ]; then
-		curl -fL "$APK_BASE_URL/$apk" -o "$WORK_DIR/apks/$apk"
+		curl -fL --retry 5 --retry-delay 2 "$APK_BASE_URL/$apk" -o "$WORK_DIR/apks/$apk"
 	fi
 done
+if [ ! -f "$WORK_DIR/apks/ubi-utils-2.3.0-r1.apk" ]; then
+	curl -fL --retry 5 --retry-delay 2 "$APK_UBI_URL" -o "$WORK_DIR/apks/ubi-utils-2.3.0-r1.apk"
+fi
 
 QEMU_BIN="$(command -v qemu-aarch64-static || command -v qemu-aarch64 || true)"
 if [ -z "$QEMU_BIN" ]; then
@@ -88,6 +92,9 @@ ln -sf ../init.d/mt7916-eeprom "$RFS/etc/rc.d/S09mt7916-eeprom"
 cp "$ROOT_DIR/files/etc/config/wireless" "$RFS/etc/config/wireless"
 cp "$ROOT_DIR/files/lib/firmware/mediatek/mt7916_eeprom_default.bin" \
    "$RFS/lib/firmware/mediatek/mt7916_eeprom_default.bin"
+mkdir -p "$RFS/lib/upgrade"
+cp "$ROOT_DIR/files/lib/upgrade/platform.sh" "$RFS/lib/upgrade/platform.sh"
+chmod +x "$RFS/lib/upgrade/platform.sh"
 
 # Ensure clean per-unit first-boot state and standard UBI rootfs_data discovery
 rm -f "$RFS/etc/fstools-shared-overlay" \
@@ -112,9 +119,20 @@ mkfs.ubifs -m 2048 -e 126976 -c 760 -x lzo --squash-uids \
 (cd "$WORK_DIR" && ubinize -o "$OUT_DIR/sk-d847n-rootfs.ubi" \
 	-p 128KiB -m 2048 -s 2048 "$ROOT_DIR/config/ubinize.cfg")
 
+echo "=== 5. Pack sk-d847n-sysupgrade.bin ==="
+SYSUPG_DIR="$WORK_DIR/sysupgrade-skyworth_sk-d847n"
+rm -rf "$SYSUPG_DIR" "$OUT_DIR/sk-d847n-sysupgrade.bin"
+mkdir -p "$SYSUPG_DIR"
+printf 'BOARD=skyworth_sk-d847n\n' > "$SYSUPG_DIR/CONTROL"
+cp "$OUT_DIR/sk-d847n-kernel.itb" "$SYSUPG_DIR/kernel"
+cp "$WORK_DIR/rootfs.squashfs" "$SYSUPG_DIR/root"
+tar --sort=name --owner=0 --group=0 -cf "$OUT_DIR/sk-d847n-sysupgrade.bin" \
+	-C "$WORK_DIR" sysupgrade-skyworth_sk-d847n
+
 (cd "$OUT_DIR" && sha256sum \
 	sk-d847n-kernel.itb \
 	sk-d847n-rootfs.ubi \
+	sk-d847n-sysupgrade.bin \
 	"sk-d847n-mt7915e-modules-${KVER}.tar.gz" > SHA256SUMS)
 
 echo "=== Rootfs UBI build complete ==="

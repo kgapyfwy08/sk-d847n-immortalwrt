@@ -18,6 +18,7 @@
 | Wi-Fi 6 (MT7916AN) | 正常 | 2.4 GHz (HE20) + 5 GHz (HE80, `CN` 国家码已解锁), 开箱即用 (注: 非联发科 SoC 故无 WED, 由 MT7916 片内 WA/WM 协处理器协助转发) |
 | 本机出厂射频校准 & MAC | 自动 | 首次开机自动从原厂 `mtd8 (wlan)` 只读提取本机 `MT7916_EEPROM.bin` (4 KiB), 保留本机独立射频校准参数与真实 MAC |
 | 硬件 `reboot` | 正常 | 已启用 `watchdog0`, 执行 `reboot -f` 可完整硬件复位 |
+| `sysupgrade` 在线升级 | 正常 | `v1.2.0+` 支持 LuCI 网页 / SSH `sysupgrade` 一键升级 (`sk-d847n-sysupgrade.bin`), 支持保留配置与 `-n` 清空配置, 不触碰原厂分区 |
 | LuCI Web / SSH | 正常 | ImmortalWrt 25.12.1 (`http://192.168.1.1`, `root` 默认无密码) |
 | 光口 PON / 语音 FXS | 不支持 | 主线内核无中兴私有 PON 协议栈, 建议作为高性能有线+Wi-Fi 6 路由 / AP 使用 |
 
@@ -81,6 +82,23 @@
   - 2.4 GHz: `SK-D847N-2G` (密码 `12345678`)
   - 5 GHz: `SK-D847N-5G` (密码 `12345678`, 80 MHz HE80)
 - **自动出厂校准**: 首次开机时 `/etc/init.d/mt7916-eeprom` (`START=09`) 会自动只读挂载 `/dev/mtdblock8` (`wlan`), 提取本机 4 KiB 射频校准文件到 `/lib/firmware/mediatek/mt7916_eeprom.bin`, 再加载 `mt7915e.ko`. 随后即可通过 `iwinfo` 确认 2.4G / 5G 均已使用本机出厂 MAC.
+
+---
+
+## 后续在线升级 (`sysupgrade`, 无需再接 TTL)
+
+设备已运行 `v1.2.0` 及以上 UBI 版本后, 后续升级只需下载 Release 中的 **`sk-d847n-sysupgrade.bin`**:
+
+- **LuCI 网页升级**: 登录 `http://192.168.1.1` -> `系统` -> `备份与升级` -> 上传 `sk-d847n-sysupgrade.bin` (可勾选或取消勾选"保留配置").
+- **SSH 命令行升级**:
+  ```bash
+  # 保留现有配置升级
+  sysupgrade /tmp/sk-d847n-sysupgrade.bin
+
+  # 不保留配置 (清空 /overlay) 升级
+  sysupgrade -n /tmp/sk-d847n-sysupgrade.bin
+  ```
+*(注: `sysupgrade` 仅更新 `ubi0_0 (rootfs)` 与 `mtd3 (kernel1)`, 全程不触碰原厂 `boot` / `kernel0` / `wlan`.)*
 
 ---
 

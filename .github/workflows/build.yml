@@ -43,6 +43,7 @@ jobs:
           path: |
             out/sk-d847n-kernel.itb
             out/sk-d847n-rootfs.ubi
+            out/sk-d847n-sysupgrade.bin
             out/sk-d847n-mt7915e-modules-7.3.4.tar.gz
             out/SHA256SUMS
 
@@ -53,5 +54,6 @@ jobs:
           files: |
             out/sk-d847n-kernel.itb
             out/sk-d847n-rootfs.ubi
+            out/sk-d847n-sysupgrade.bin
             out/sk-d847n-mt7915e-modules-7.3.4.tar.gz
             out/SHA256SUMS

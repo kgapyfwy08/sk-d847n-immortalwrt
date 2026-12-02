@@ -11,8 +11,10 @@ JOBS="${JOBS:-$(nproc)}"
 mkdir -p "$WORK_DIR" "$OUT_DIR"
 
 echo "=== 1. Fetch upstream zx279133-ponwrt-build and Linux $KVER ==="
+PONWRT_COMMIT="${PONWRT_COMMIT:-b31fb631e1e0d7a736262b132d77cc2050cbe124}"
 if [ ! -d "$WORK_DIR/ponwrt-build" ]; then
-	git clone --depth=1 https://github.com/woodnaonly/zx279133-ponwrt-build.git "$WORK_DIR/ponwrt-build"
+	git clone https://github.com/woodnaonly/zx279133-ponwrt-build.git "$WORK_DIR/ponwrt-build"
+	git -C "$WORK_DIR/ponwrt-build" checkout "$PONWRT_COMMIT"
 fi
 
 if [ ! -f "$WORK_DIR/linux-${KVER}.tar.xz" ]; then
