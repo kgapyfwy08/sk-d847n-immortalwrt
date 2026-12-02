@@ -104,6 +104,12 @@ rm -f "$RFS/etc/fstools-shared-overlay" \
       "$RFS/dev/console" \
       "$RFS/dev/null"
 
+# Comment out nonexistent target/custom APK feeds so LuCI Software and `apk update` work cleanly
+if [ -f "$RFS/etc/apk/repositories.d/distfeeds.list" ]; then
+	sed -i -e '/targets\/zte\/zx279133/s/^/# /' -e '/zte_mesh/s/^/# /' \
+		"$RFS/etc/apk/repositories.d/distfeeds.list"
+fi
+
 echo "=== 4. Pack SquashFS-XZ + UBIFS overlay into sk-d847n-rootfs.ubi ==="
 rm -f "$WORK_DIR/rootfs.squashfs" "$WORK_DIR/rootfs_data.ubifs" "$OUT_DIR/sk-d847n-rootfs.ubi"
 
