@@ -1,0 +1,31 @@
+#!/bin/sh
+
+# Configure stock-like default LED triggers for Skyworth SK-D847N
+for i in 1 2 3 4; do
+	uci -q delete "system.led_lan${i}"
+	uci set "system.led_lan${i}=led"
+	uci set "system.led_lan${i}.name=LAN${i}"
+	uci set "system.led_lan${i}.sysfs=skyworth:green:lan${i}"
+	uci set "system.led_lan${i}.trigger=netdev"
+	uci set "system.led_lan${i}.dev=lan${i}"
+	uci set "system.led_lan${i}.mode=link tx rx"
+done
+
+uci -q delete system.led_wlan
+uci set system.led_wlan=led
+uci set system.led_wlan.name="WLAN"
+uci set system.led_wlan.sysfs="skyworth:green:wlan"
+uci set system.led_wlan.trigger="netdev"
+uci set system.led_wlan.dev="phy0-ap0"
+uci set system.led_wlan.mode="link tx rx"
+
+uci -q delete system.led_usb
+uci set system.led_usb=led
+uci set system.led_usb.name="USB"
+uci set system.led_usb.sysfs="skyworth:green:usb1"
+uci set system.led_usb.trigger="usbport"
+uci add_list system.led_usb.port="usb1-port1"
+uci add_list system.led_usb.port="usb2-port1"
+
+uci commit system
+exit 0

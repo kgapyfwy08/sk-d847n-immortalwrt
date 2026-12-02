@@ -290,8 +290,24 @@
 			color = <LED_COLOR_ID_GREEN>;
 			default-state = "off";
 			function = "phone";
-			gpios = <&gpio2 3 GPIO_ACTIVE_LOW>;
+			gpios = <&gpio1 10 GPIO_ACTIVE_LOW>;
 			label = "skyworth:green:phone1";
+		};
+
+		led-wlan {
+			color = <LED_COLOR_ID_GREEN>;
+			default-state = "off";
+			function = LED_FUNCTION_WLAN;
+			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			label = "skyworth:green:wlan";
+		};
+
+		led-wps {
+			color = <LED_COLOR_ID_GREEN>;
+			default-state = "off";
+			function = LED_FUNCTION_WPS;
+			gpios = <&gpio0 13 GPIO_ACTIVE_LOW>;
+			label = "skyworth:green:wps";
 		};
 	};
 

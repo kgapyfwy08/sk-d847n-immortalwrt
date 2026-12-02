@@ -92,9 +92,11 @@ ln -sf ../init.d/mt7916-eeprom "$RFS/etc/rc.d/S09mt7916-eeprom"
 cp "$ROOT_DIR/files/etc/config/wireless" "$RFS/etc/config/wireless"
 cp "$ROOT_DIR/files/lib/firmware/mediatek/mt7916_eeprom_default.bin" \
    "$RFS/lib/firmware/mediatek/mt7916_eeprom_default.bin"
-mkdir -p "$RFS/lib/upgrade"
+mkdir -p "$RFS/lib/upgrade" "$RFS/etc/uci-defaults"
 cp "$ROOT_DIR/files/lib/upgrade/platform.sh" "$RFS/lib/upgrade/platform.sh"
 chmod +x "$RFS/lib/upgrade/platform.sh"
+cp "$ROOT_DIR/files/etc/uci-defaults/90-sk-d847n-leds" "$RFS/etc/uci-defaults/90-sk-d847n-leds"
+chmod +x "$RFS/etc/uci-defaults/90-sk-d847n-leds"
 
 # Ensure clean per-unit first-boot state and standard UBI rootfs_data discovery
 rm -f "$RFS/etc/fstools-shared-overlay" \
