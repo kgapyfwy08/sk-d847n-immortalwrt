@@ -74,6 +74,23 @@
 
 ---
 
+## 注意事项 / 常见问题 (FAQ)
+
+### 使用电口 (`lan1`~`lan4`) 拨号 PPPoE 时, Wi-Fi 正常但有线 HTTP/HTTPS 卡死
+
+- **原因**: ZX279133 NPU 硬件微码在光猫多口模式 (`multi_port_mode`) 下仅支持 `pon` 光口做 PPPoE 硬件封装与解封装. 当使用电口 (`lan1`~`lan4`) 作为 WAN 拨号 PPPoE 并开启默认 **硬件流量卸载** (`flow_offloading_hw='1'`) 时, 有线流在握手完成后可能触发半边流误卸载导致 HTTPS 超时黑洞 (Wi-Fi 不经过硬件流表所以不受影响).
+- **解决方法**: 关闭 **硬件流量卸载**, 仅保留 **软件流量卸载** (`flow_offloading='1'`, 双核 A53 跑软件流表即可轻松吃满千兆电口 PPPoE):
+  - **LuCI 网页**: `网络` -> `防火墙` -> `路由/NAT 卸载` -> 保留勾选「软件流量卸载」, **取消勾选「硬件流量卸载」**, 点击保存并应用.
+  - **SSH 命令行**:
+    ```bash
+    uci set firewall.@defaults[0].flow_offloading_hw='0'
+    uci commit firewall
+    /etc/init.d/firewall restart
+    ```
+- *(注: 若使用 `pon` 光口拨号 PPPoE, 或电口 WAN 采用 DHCP / 静态 IP 上网而非 PPPoE, 则可保持硬件流量卸载开启.)*
+
+---
+
 ## 一键回退原厂系统
 
 在 U-Boot 命令行中执行:
