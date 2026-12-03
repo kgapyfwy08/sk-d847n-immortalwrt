@@ -13,13 +13,15 @@ JOBS="${JOBS:-$(nproc)}"
 mkdir -p "$(dirname "$WORK_DIR")" "$OUT_DIR"
 
 if [ ! -d "$WORK_DIR/.git" ]; then
-    echo "==> Cloning ZWRT ($ZWRT_COMMIT)..."
-    git clone "$ZWRT_REPO" "$WORK_DIR"
+    echo "==> Initializing ZWRT repo ($ZWRT_COMMIT)..."
+    mkdir -p "$WORK_DIR"
+    git -C "$WORK_DIR" init
+    git -C "$WORK_DIR" remote add origin "$ZWRT_REPO"
 fi
 
 echo "==> Checking out pinned ZWRT commit $ZWRT_COMMIT..."
 git -C "$WORK_DIR" fetch origin --tags
-git -C "$WORK_DIR" reset --hard "$ZWRT_COMMIT"
+git -C "$WORK_DIR" checkout -f "$ZWRT_COMMIT"
 git -C "$WORK_DIR" clean -fd -e dl -e .ccache
 
 echo "==> Applying SK-D847N patches..."
