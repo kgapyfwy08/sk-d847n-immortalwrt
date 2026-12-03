@@ -1,104 +1,76 @@
-# Skyworth SK-D847N ImmortalWrt (Linux 7.3.4 + MT7916 Wi-Fi 6)
+# Skyworth SK-D847N ZWRT / ImmortalWrt (Linux 7.3.7 + Native PON + MT7916 Wi-Fi 6)
 
-中国移动 **创维 SK-D847N** (ZX279133 双核 A53 + 512 MiB RAM + 256 MiB SPI-NAND + MT7916AN 双频 Wi-Fi 6) 的 **ImmortalWrt 25.12.1 + 主线 Linux 7.3.4** 适配项目.
+中国移动 **创维 SK-D847N** (`ZX279133` 双核 A53 @ 1.0 GHz + 512 MiB DDR3 + 256 MiB SPI-NAND + 2.5G RTL8221B + GN28L95 BOSA + MT7916AN 双频 Wi-Fi 6) 的 **ZWRT (ImmortalWrt 25.12.1 + Linux 7.3.7)** 完整适配项目.
 
-本项目采用 **无损双系统方案**: 完整保留原厂 `boot` / `kernel0` / `others` / `parameter tags` / `usercfg` / `middleware` / `wlan` 等所有关键分区 (`read-only`), 仅利用原厂空闲的 `kernel1` (32 MiB) 与 `plugin_data` (96 MiB) 启动 ImmortalWrt, 随时可通过 U-Boot 一条命令回退原厂系统.
+本项目基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT), 移植并合入了自研主线 `pcie-zx279133` 驱动、Linux 7.3 树内 `mt7915e` Wi-Fi 6 无线栈以及本机出厂射频校准热插拔提取机制, 并保持 **无损双系统方案**: 完整保留原厂 `u-boot` / `kernel0` / `others` / `parameter tags` / `usercfg` / `middleware` / `wlan` 等所有关键分区 (`read-only`), 仅使用原厂空闲的 `kernel` (`0x2200000`, 32 MiB) 与 `ubi` (`0x9c00000`, 96 MiB), 随时可在 U-Boot 一条命令切回原厂系统.
 
 ---
 
-## 功能支持状态
+## 功能支持状态 (v2.0.0)
 
 | 模块 | 状态 | 说明 |
 | --- | --- | --- |
-| CPU / 内存 / NAND | 正常 | ZX279133 2x Cortex-A53 @ 1.0 GHz, 512 MiB DDR3, 256 MiB SPI-NAND |
-| 文件系统 (UBI + SquashFS) | 正常 | 标准 SPI-NAND 方案: `SquashFS-XZ` 只读根 (`/rom`, 4.5 MiB) + `UBIFS` 自动扩容可写 `/overlay` (75 MiB), 支持坏块跳过、磨损均衡与 `firstboot` 恢复出厂 |
-| 有线网络 | 正常 | 1x 2.5G (RTL8226, LAN1) + 3x 1G (内置交换机 LAN2-4), 默认全口桥接 `br-lan` (`192.168.1.1`) |
-| 有线硬件加速 (NPU Flow Offload) | 正常 | 内建 `nftables` + `nft_flow_offload` + 中兴 `ZX279133_FNOFFLOAD`, `fw4` 默认开启 `flags offload` 硬件流表卸载 (`eth0`, `lan0-4`) |
-| PCIe 控制器 | 正常 | 逆向原厂 4.19 实现的全新 `pcie-zx279133` 主线驱动 (`pcie0` Gen2 x1 `5.0 GT/s` + `pcie1` Gen1 x1 `2.5 GT/s`) |
-| Wi-Fi 6 (MT7916AN) | 正常 | 2.4 GHz (HE20) + 5 GHz (HE80, `CN` 国家码已解锁), 开箱即用 (注: 非联发科 SoC 故无 WED, 由 MT7916 片内 WA/WM 协处理器协助转发) |
-| 本机出厂射频校准 & MAC | 自动 | 首次开机自动从原厂 `mtd8 (wlan)` 只读提取本机 `MT7916_EEPROM.bin` (4 KiB), 保留本机独立射频校准参数与真实 MAC |
-| 硬件 `reboot` | 正常 | 已启用 `watchdog0`, 执行 `reboot -f` 可完整硬件复位 |
-| `sysupgrade` 在线升级 | 正常 | `v1.2.0+` 支持 LuCI 网页 / SSH `sysupgrade` 一键升级 (`sk-d847n-sysupgrade.bin`), 支持保留配置与 `-n` 清空配置, 不触碰原厂分区 |
-| LuCI Web / SSH | 正常 | ImmortalWrt 25.12.1 (`http://192.168.1.1`, `root` 默认无密码) |
-| 光口 PON / 语音 FXS | 不支持 | 主线内核无中兴私有 PON 协议栈, 建议作为高性能有线+Wi-Fi 6 路由 / AP 使用 |
+| CPU / 内存 / NAND | 正常 | ZX279133 2x Cortex-A53 @ 1.0 GHz, 512 MiB DDR3, 256 MiB SPI-NAND, 片内温度传感器 |
+| 文件系统 (UBI + SquashFS) | 正常 | `SquashFS-XZ` 只读根 (`/rom`, 9.0 MiB) + `UBIFS` 自动扩容可写 `/overlay` (~70.7 MiB), 坏块跳过 + 磨损均衡 + `firstboot` |
+| 原生光口 PON + BOSA | 正常 | 原生 `/dev/zte-pon` (10G XG-PON / GPON / 10G-EPON) + `GN28L95` I2C DDM (`0x50`/`0x51`) + `luci-app-zte-pon` 中文管理界面 |
+| 有线网络 & NPU 硬件加速 | 正常 | 1x 2.5G (`RTL8221B`, LAN1) + 3x 1G (LAN2-4), 自动读取原厂 MAC; `fw4` 默认开启 `flags offload` NPU 硬件流表 + Smart SQM (`luci-app-zte-sqm`) |
+| 硬件加解密与随机数 | 正常 | BTTL SEC 硬件加解密引擎 (`/dev/crypto`) + 硬件 TRNG 真随机数 |
+| PCIe 与 Wi-Fi 6 (MT7916AN) | 正常 | 自研 `pcie-zx279133` 主线驱动 + 原生 PCIe MSI 边沿中断 + Linux 7.3.7 树内 `mt7915e`; 2.4G `HE20` + 5G `HE80` (`CN` 国家码已解锁, 28 dBm) |
+| 本机出厂校准 & 真实 MAC | 自动 | 启动时通过 `/etc/hotplug.d/firmware/11-mt7916-caldata` 自动从原厂只读 `wlan` 分区提取本机 4 KiB `MT7916_EEPROM.bin`, 保留独立射频校准与真实 MAC |
+| 预装实用内核模块 | 内置 | `kmod-npu-tun`, `kmod-wireguard`, `kmod-nft-tproxy`, `kmod-nft-socket`, `kmod-nft-fullcone`, `kmod-tcp-bbr`, `kmod-fs-{ext4,vfat,exfat,ntfs3}`, `kmod-usb-net-{rndis,cdc-ncm,cdc-ether}` |
+| LED 指示灯与 USB | 正常 | 电源 / PON / LOS / 网络 / LAN1-4 / WLAN / WPS / USB 全部映射; USB 2.0/3.0 主控与 U 盘存储正常 |
+| `sysupgrade` 在线升级 | 正常 | 支持 LuCI 网页与 SSH `sysupgrade` 一键升级 (`sk-d847n-zwrt-sysupgrade.bin`), 不触碰原厂分区 |
+| 语音 FXS | 未启用 | 暂无开源驱动 |
 
 ---
 
 ## 刷机前准备
 
 1. **硬件确认**: 仅适用于 **Skyworth SK-D847N** (`non secure boot`, `ZX279133`, `MT7916AN`, 256 MiB SPI-NAND).
-2. **TTL 串口线**: 3.3V USB-TTL (115200 8N1), 用于进入 U-Boot.
-3. **强烈建议先完整备份原厂分区** (特别是 `mtd1 boot`, `mtd2 kernel0`, `mtd4 others`, `mtd5 parameter tags`, `mtd7 middleware`, `mtd8 wlan`).
-4. **电脑网线与 TFTP**:
-   - 网线连接电脑与光猫 **2.5G 网口 (LAN1)**;
-   - 将电脑网卡 IP 设为 `192.168.1.101/24`;
-   - 启动 TFTP 服务器, 并将 Release 中的 `sk-d847n-kernel.itb` 和 `sk-d847n-rootfs.ubi` 放入 TFTP 根目录;
-   - 刷机前请核对 `SHA256SUMS`.
+2. **强烈建议先完整备份原厂分区** (特别是 `boot`, `kernel0`, `others`, `parameter tags`, `usercfg`, `middleware`, `wlan`).
+3. 从 [Releases](https://github.com/kgapyfwy08/sk-d847n-immortalwrt/releases) 下载对应固件并核对 `SHA256SUMS`:
+   - `sk-d847n-zwrt-initramfs.itb`: 首次刷机用内存启动镜像 (不写 Flash)
+   - `sk-d847n-zwrt-sysupgrade.bin`: 正式双系统刷入 / 后续在线升级镜像
 
 ---
 
-## 无损双系统刷机步骤 (U-Boot)
+## 安装方式 A: 原厂系统首次刷入无损双系统 (推荐, 全程自动处理坏块)
 
-> 以下写入地址均为原厂空闲分区 (`kernel1 @ 0x2200000` 和 `plugin_data @ 0x9c00000`), **不会覆盖原厂系统与任何出厂校准数据**.
-
-1. 接好 TTL, 上电后在串口看到 `Hit any key to stop autoboot` 时立即按任意键进入 U-Boot 命令行 (`=>`).
-2. 配置 U-Boot 网络并确认 TFTP 连通:
+1. 接好 3.3V USB-TTL (`115200 8N1`), 电脑网线接 **LAN1 (2.5G 口)**, 电脑 IP 设为 `192.168.1.12/24`, 启动 TFTP 服务器并将 `sk-d847n-zwrt-initramfs.itb` 放入 TFTP 根目录.
+2. 上电并在串口看到 `Hit any key to stop autoboot` 时按回车进入 U-Boot (`=>`), 用 TFTP 启动内存系统:
    ```text
    setenv ipaddr 192.168.1.1
-   setenv serverip 192.168.1.101
+   setenv serverip 192.168.1.12
+   tftpboot 0x84000000 sk-d847n-zwrt-initramfs.itb
+   bootm 0x84000000
    ```
-3. 刷入内核 FIT 镜像到 `kernel1` (`0x2200000`, 擦写大小 `0xa00000` = 10 MiB, 留有充足余量):
-   ```text
-   tftpboot 0x88000000 sk-d847n-kernel.itb
-   nand erase 0x2200000 0xa00000
-   nand write 0x88000000 0x2200000 0xa00000
+3. 等待进入 ImmortalWrt 后, 将 `sk-d847n-zwrt-sysupgrade.bin` 上传到设备的 `/tmp/` 目录 (可用 `scp -O` 或浏览器打开 `http://192.168.1.1` -> `系统` -> `备份与升级`), 执行刷写:
+   ```bash
+   sysupgrade -n /tmp/sk-d847n-zwrt-sysupgrade.bin
    ```
-4. 刷入 ImmortalWrt UBI 根文件系统到 `plugin_data` (`0x9c00000`):
-   > **重要**: 首次刷入 UBI (或从旧版 JFFS2 升级到 v1.1.0+ UBI) 时, 必须完整擦除整个 96 MiB 分区 (`0x6000000`), 避免残留数据干扰 UBI 扫描!
+   *(会自动把内核写入 `kernel @ 0x2200000`, 并在 `ubi @ 0x9c00000` 创建 `rootfs` + `rootfs_data` UBI 卷, 不触碰任何原厂分区.)*
+4. 刷写完成后设备自动重启, 再次在串口拦截一次 U-Boot (`=>`), 配置双系统启动环境变量并保存:
    ```text
-   tftpboot 0x88000000 sk-d847n-rootfs.ubi
-   nand erase 0x9c00000 0x6000000
-   nand write 0x88000000 0x9c00000 0x680000
-   ```
-   *(注: 请根据 `tftpboot` 实际返回的 `Bytes transferred` 确认写入长度, 向上对齐到 `0x20000` (128 KiB) 即可, 当前 `sk-d847n-rootfs.ubi` 为 6.5 MiB = `0x680000`.)*
-5. 配置双系统环境变量并保存:
-   ```text
-   setenv boot_imm 'nand read 0x88000000 0x2200000 0xa00000; bootm 0x88000000'
-   setenv boot_stock 'zxboot'
+   setenv boot_stock "$bootcmd"
+   setenv boot_imm 'nand read 0x84000000 0x2200000 0x1000000; bootm 0x84000000'
    setenv bootcmd 'run boot_imm'
    saveenv
-   ```
-6. 立即启动 ImmortalWrt:
-   ```text
    run boot_imm
    ```
+5. 完成! 之后断电上电即自动从 NAND 启动 ZWRT (`http://192.168.1.1`, `root` 默认无密码).
 
 ---
 
-## 首次启动说明
+## 安装方式 B: 从 v1.2.x 无痛升级到 v2.0.0 (无需再接 TTL)
 
-- **管理后台**: `http://192.168.1.1` (SSH 同样为 `192.168.1.1`, 用户名 `root`, 默认无密码, 登录后请第一时间修改密码).
-- **默认 Wi-Fi 6 热点**:
-  - 2.4 GHz: `SK-D847N-2G` (密码 `12345678`)
-  - 5 GHz: `SK-D847N-5G` (密码 `12345678`, 80 MHz HE80)
-- **自动出厂校准**: 首次开机时 `/etc/init.d/mt7916-eeprom` (`START=09`) 会自动只读挂载 `/dev/mtdblock8` (`wlan`), 提取本机 4 KiB 射频校准文件到 `/lib/firmware/mediatek/mt7916_eeprom.bin`, 再加载 `mt7915e.ko`. 随后即可通过 `iwinfo` 确认 2.4G / 5G 均已使用本机出厂 MAC.
+因为 v2.0.0 延续了与 v1.2.x 完全一致的 `kernel @ 0x2200000` + `ubi @ 0x9c00000` 分区偏移:
 
----
-
-## 后续在线升级 (`sysupgrade`, 无需再接 TTL)
-
-设备已运行 `v1.2.0` 及以上 UBI 版本后, 后续升级只需下载 Release 中的 **`sk-d847n-sysupgrade.bin`**:
-
-- **LuCI 网页升级**: 登录 `http://192.168.1.1` -> `系统` -> `备份与升级` -> 上传 `sk-d847n-sysupgrade.bin` (可勾选或取消勾选"保留配置").
-- **SSH 命令行升级**:
+- **注意**: 若 v1.2.x 的 `boot_imm` 中 `nand read` 长度小于 `0x900000` (如 `0xa00000` = 10 MiB 已足够加载当前 8.0 MiB 内核, 无需修改 U-Boot 变量).
+- 直接上传 `sk-d847n-zwrt-sysupgrade.bin` 并执行 **不保留配置升级** (跨分支架构变更必须 `-n`):
   ```bash
-  # 保留现有配置升级
-  sysupgrade /tmp/sk-d847n-sysupgrade.bin
-
-  # 不保留配置 (清空 /overlay) 升级
-  sysupgrade -n /tmp/sk-d847n-sysupgrade.bin
+  sysupgrade -n /tmp/sk-d847n-zwrt-sysupgrade.bin
   ```
-*(注: `sysupgrade` 仅更新 `ubi0_0 (rootfs)` 与 `mtd3 (kernel1)`, 全程不触碰原厂 `boot` / `kernel0` / `wlan`.)*
+  或在 LuCI `系统` -> `备份与升级` 上传并**取消勾选"保留配置"**.
 
 ---
 
@@ -119,45 +91,21 @@
 
 ---
 
-## 分区表布局 (非破坏性双启动)
+## 从源码复现编译
 
-| MTD | 分区名 | 起始偏移 | 大小 | 权限 | 用途 |
-| --- | --- | --- | --- | --- | --- |
-| `mtd1` | `boot` | `0x0000000` | 2 MiB | read-only | 原厂 U-Boot & Env |
-| `mtd2` | `kernel0` | `0x0200000` | 32 MiB | read-only | 原厂 Linux 4.19 系统 |
-| `mtd3` | `kernel1` | `0x2200000` | 32 MiB | rw | **ImmortalWrt FIT 内核 (`sk-d847n-kernel.itb`)** |
-| `mtd4` | `others` | `0x4200000` | 6 MiB | read-only | 原厂私有配置 |
-| `mtd5` | `parameter tags` | `0x4800000` | 4 MiB | read-only | 原厂 SN / MAC 等出厂参数 |
-| `mtd6` | `usercfg` | `0x4c00000` | 8 MiB | read-only | 原厂用户配置 |
-| `mtd7` | `middleware` | `0x5400000` | 4 MiB | read-only | 原厂中间件 |
-| `mtd8` | `wlan` | `0x5800000` | 4 MiB | read-only | **原厂 `MT7916_EEPROM.bin` 出厂 RF 校准数据** |
-| `mtd9-12` | `phoneapp` / `osgi` | `0x5c00000` | 64 MiB | read-only | 原厂插件分区 |
-| `mtd13` | `root` (`plugin_data`) | `0x9c00000` | 96 MiB | rw | **ImmortalWrt UBI 根文件系统 (`sk-d847n-rootfs.ubi`, SquashFS-XZ + UBIFS overlay)** |
-| `mtd14` | `awifi` | `0xfc00000` | 4 MiB | read-only | 原厂分区 |
-
----
-
-## 自行编译固件
-
-本仓库内置 [scripts/build-kernel.sh](scripts/build-kernel.sh)、[scripts/build-rootfs.sh](scripts/build-rootfs.sh) 与 GitHub Actions CI ([.github/workflows/build.yml](.github/workflows/build.yml)), 在 Ubuntu / Fedora 下安装 `aarch64-linux-gnu-gcc`、`u-boot-tools`、`squashfs-tools`、`mtd-utils` 与 `qemu-user-static` 后直接执行:
+在 Ubuntu 24.04 / Fedora 等 Linux 环境下运行:
 
 ```bash
-./scripts/build-kernel.sh
-./scripts/build-rootfs.sh
+chmod +x scripts/build-zwrt.sh
+./scripts/build-zwrt.sh
 ```
 
-编译产物位于 `out/` 目录:
-- `out/sk-d847n-kernel.itb`
-- `out/sk-d847n-rootfs.ubi`
-- `out/sk-d847n-mt7915e-modules-7.3.4.tar.gz`
-- `out/SHA256SUMS`
-
-关于 ZX279133 PCIe 控制器逆向寄存器细节, 可查阅 [docs/zx279133_pcie_spec.md](docs/zx279133_pcie_spec.md).
+脚本会自动拉取锁定的 `fxfall/ZWRT` 提交 (`a7cadb833aaa82de3d399e8c871a3a13ad7b1568`), 应用 `zwrt/patches/` 与 `zwrt/overlay/`, 编译并输出全部固件与 `SHA256SUMS` 到 `out/`.
 
 ---
 
 ## 致谢
 
-- [cnjn/immortalwrt](https://github.com/cnjn/immortalwrt) (`sr1010-zx279133` 分支提供 ZX279133 主线基础支持)
-- [woodnaonly/zx279133-ponwrt-build](https://github.com/woodnaonly/zx279133-ponwrt-build) (提供 SK-D840N Linux 7.3.4 补丁线与 2.5G/内置交换机支持)
-- ImmortalWrt & OpenWrt 社区
+- [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZX279133 主线 Linux 7.3 移植、原生 PON/BOSA、NPU Offload/SQM 与 BTTL SEC 驱动
+- [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) & [OpenWrt](https://github.com/openwrt/openwrt)
+- `docs/zx279133_pcie_spec.md` — ZX279133 双口 PCIe 控制器逆向笔记
