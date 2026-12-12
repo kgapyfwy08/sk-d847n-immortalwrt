@@ -15,7 +15,7 @@
 | 原生光口 PON + BOSA | 正常 | 原生 `/dev/zte-pon` (10G XG-PON / GPON / 10G-EPON) + `GN28L95` I2C DDM (`0x50`/`0x51`) + `luci-app-zte-pon` 中文管理界面 |
 | 有线网络 & NPU 硬件加速 | 正常 | 1x 2.5G (`RTL8221B`, LAN1) + 3x 1G (LAN2-4), 自动读取原厂 MAC; `fw4` 默认开启 `flags offload` NPU 硬件流表 + Smart SQM (`luci-app-zte-sqm`) |
 | 硬件加解密与随机数 | 正常 | BTTL SEC 硬件加解密引擎 (`/dev/crypto`) + 硬件 TRNG 真随机数 |
-| PCIe 与 Wi-Fi 6 (MT7916AN) | 正常 | 自研 `pcie-zx279133` 主线驱动 + 原生 PCIe MSI 边沿中断 + Linux 7.3.7 树内 `mt7915e`; 2.4G `HE20` + 5G `HE80` (`CN` 国家码已解锁, 28 dBm) |
+| PCIe 与 Wi-Fi 6 (MT7916AN) | 正常 | 自研 `pcie-zx279133` 主线驱动 + 原生 PCIe MSI 边沿中断 + Linux 7.3.7 树内 `mt7915e`; 2.4G `HE20` + 5G `HE80`/`HE160` (`CN` 国家码已解锁, 28 dBm); 内置双核 IRQ 分核 (`mt7915e-hif` -> CPU1) 与全口 RPS / Packet Steering 调优 |
 | 本机出厂校准 & 真实 MAC | 自动 | 启动时通过 `/etc/hotplug.d/firmware/11-mt7916-caldata` 自动从原厂只读 `wlan` 分区提取本机 4 KiB `MT7916_EEPROM.bin`, 保留独立射频校准与真实 MAC |
 | 预装实用内核模块 | 内置 | `kmod-npu-tun`, `kmod-wireguard`, `kmod-nft-tproxy`, `kmod-nft-socket`, `kmod-nft-fullcone`, `kmod-tcp-bbr`, `kmod-fs-{ext4,vfat,exfat,ntfs3}`, `kmod-usb-net-{rndis,cdc-ncm,cdc-ether}` |
 | LED 指示灯与 USB | 正常 | 电源 / PON / LOS / 网络 / LAN1-4 / WLAN / WPS / USB 全部映射; USB 2.0/3.0 主控与 U 盘存储正常 |
