@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reproducible ZWRT (ImmortalWrt 25.12.1 + Linux 7.3.7) build script for Skyworth SK-D847N
+# Reproducible ZWRT (ImmortalWrt 25.12.1 + Linux 7.3.8 + 0-CPU WOE) build script for Skyworth SK-D847N
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -7,7 +7,7 @@ WORK_DIR="${WORK_DIR:-$ROOT_DIR/build/zwrt}"
 OUT_DIR="${OUT_DIR:-$ROOT_DIR/out}"
 
 ZWRT_REPO="${ZWRT_REPO:-https://github.com/fxfall/ZWRT.git}"
-ZWRT_COMMIT="${ZWRT_COMMIT:-a7cadb833aaa82de3d399e8c871a3a13ad7b1568}"
+ZWRT_COMMIT="${ZWRT_COMMIT:-7e5ef9ddf22a8ab1bd05dc63e9b042f67e4aef3a}"
 JOBS="${JOBS:-$(nproc)}"
 
 mkdir -p "$(dirname "$WORK_DIR")" "$OUT_DIR"

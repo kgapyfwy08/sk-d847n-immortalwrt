@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause
 /*
- * Device Tree for Skyworth SK-D847N (China Mobile GPON/XG-PON ONU + MT7916AN Wi-Fi 6, vid=2)
+ * Device Tree for Skyworth SK-D847N (China Mobile GPON/XG-PON ONU, vid=2, non-secure boot)
  *  - SoC:      ZTE ZXIC ZX279133 (dual Cortex-A53 @ 1.0 GHz)
- *  - Memory:   512 MiB DDR3 @ 0x80000000
+ *  - Memory:   512 MiB DDR3 @ 0x80000000 (32 MiB se-ddr @ 0x91000000 +
+ *              32 MiB Wi-Fi WOE offload @ 0x93000000)
  *  - Flash:    256 MiB SPI-NAND on &spifc @ 50 MHz (non-destructive dual-boot:
- *              stock boot/kernel0/others/tags/usercfg/middleware/wlan preserved
- *              read-only; kernel1 32M @ 0x2200000 + ubi 96M @ 0x9c00000).
- *  - Ethernet: 1x 2.5GbE (Realtek RTL8226/RTL8221B C45 @ MDIO1 PHY 5 -> NPPT)
+ *              stock boot/kernel0/others/parameter tags/usercfg/middleware/wlan
+ *              are preserved read-only; ImmortalWrt uses kernel1 @ 0x2200000
+ *              and plugin_data/ubi @ 0x9c00000)
+ *  - Ethernet: 1x 2.5GbE (Realtek RTL8221B-VB-CG C45 @ MDIO1 PHY 5 -> NPPT/uni-SerDes)
  *              3x 1GbE   (Internal GE PHY 0xb..0xd @ MDIO0 -> SMAC1..3)
- *  - Optical:  GN28L95 BOSA on &pon_i2c (gpio0.7/0.8), txp=gpio2.2, opsd=gpio2.1.
- *  - Wi-Fi 6:  MediaTek MT7916AN dual-band DBDC over dual 1-lane PCIe (pcie0 + pcie1),
- *              factory RF calibration EEPROM auto-loaded from read-only "wlan" partition.
- *  - USB:      xHCI (&usb2 @ 0x15008000 and &usb3 @ 0x15010000)
+ *  - Optical:  GN28L95 BOSA on &pon_i2c (gpio0.7/0.8);
+ *              PON txp=gpio2.2, opsd=gpio2.1
+ *  - USB:      Dual xHCI (&usb2 @ 0x15008000 and &usb3 @ 0x15010000)
+ *  - Wi-Fi 6:  MediaTek MT7916AN (dual PCIe HIF 0x790a on pcie0 + 0x7906 on pcie1,
+ *              native mac80211/mt76 + 0-CPU WOE + D-21 L2 bridge offload,
+ *              per-unit 4 KiB RF calibration extracted read-only from "wlan")
  */
 /dts-v1/;
 
@@ -26,17 +30,27 @@
 	compatible = "skyworth,sk-d847n", "zte,zx279133";
 
 	aliases {
-		pcie0 = &pcie0;
-		pcie1 = &pcie1;
 		led-boot = &led_power;
 		led-failsafe = &led_power;
 		led-running = &led_power;
 		led-upgrade = &led_power;
 	};
 
-	chosen {
-		stdout-path = "serial0:115200n8";
-		bootargs = "console=ttyAMA0,115200n8 pci=nomsi";
+	reserved-memory {
+		/*
+		 * Keep se_ddr_reserved uniformly at 0x91000000 (inherited from
+		 * zx279133-xgpon-onu.dtsi) and carve out 32 MiB at 0x93000000
+		 * for Wi-Fi WOE 0-CPU hardware offload (woe@19200000).
+		 */
+		woe_ddr_reserved: buffer@93000000 {
+			reg = <0x0 0x93000000 0x0 0x02000000>;
+			no-map;
+		};
+
+		secmon_reserved: buffer@9ff70000 {
+			reg = <0x0 0x9ff70000 0x0 0x00090000>;
+			no-map;
+		};
 	};
 
 	keys {
@@ -50,6 +64,15 @@
 		};
 	};
 
+	/* SK-D847N PCB LED silkscreen mapping (verified on live hardware):
+	 *   DN01 PWR      gpio0.10    DN02 PON      gpio3.15
+	 *   DN03 LOS      gpio0.9     DN04 INTERNET gpio1.8
+	 *   DN05 LAN1     RTL8221B PHY LED0
+	 *   DN06 LAN2     gpio4.3     DN07 LAN3     gpio4.4
+	 *   DN08 LAN4     gpio4.5     DN12 WLAN     gpio4.1
+	 *   DN14 WPS      gpio0.13    DN10 USB      gpio2.3
+	 *   DN09 FXS      gpio1.5
+	 */
 	leds {
 		compatible = "gpio-leds";
 
@@ -106,6 +129,7 @@
 			function = LED_FUNCTION_WLAN;
 			color = <LED_COLOR_ID_GREEN>;
 			gpios = <&gpio4 1 GPIO_ACTIVE_LOW>;
+			linux,default-trigger = "phy0tpt";
 			default-state = "off";
 		};
 
@@ -116,88 +140,20 @@
 			default-state = "off";
 		};
 
-		led-usb1 {
+		led-usb {
 			function = LED_FUNCTION_USB;
 			color = <LED_COLOR_ID_GREEN>;
-			gpios = <&gpio1 5 GPIO_ACTIVE_LOW>;
+			gpios = <&gpio2 3 GPIO_ACTIVE_LOW>;
 			linux,default-trigger = "usbport";
 			trigger-sources = <&usb2_port1>, <&usb3_port1>;
 			default-state = "off";
 		};
 
-		led-phone1 {
+		led-phone {
 			function = "phone";
 			color = <LED_COLOR_ID_GREEN>;
-			gpios = <&gpio1 10 GPIO_ACTIVE_LOW>;
+			gpios = <&gpio1 5 GPIO_ACTIVE_LOW>;
 			default-state = "off";
-		};
-	};
-
-	soc {
-		pcie0: pcie@15200000 {
-			compatible = "zte,zx279133-pcie";
-			device_type = "pci";
-			#address-cells = <3>;
-			#size-cells = <2>;
-			#interrupt-cells = <1>;
-			linux,pci-domain = <0>;
-			bus-range = <0x00 0xff>;
-			num-lanes = <1>;
-			max-link-speed = <2>;
-			pinctrl-names = "default";
-			pinctrl-0 = <&pcie0_pins>;
-			reg = <0x0 0x15200000 0x0 0x2000>,
-			      <0x0 0x15204000 0x0 0x1000>,
-			      <0x0 0x1f000000 0x0 0x400000>,
-			      <0x0 0x2f800000 0x0 0x800000>,
-			      <0x0 0x10e10000 0x0 0x10000>,
-			      <0x0 0x10e00000 0x0 0x10000>;
-			reg-names = "csr", "phy", "dbi", "config", "top", "sys";
-			ranges = <0x01000000 0x0 0x2f000000 0x0 0x2f000000 0x0 0x00100000>,
-				 <0x02000000 0x0 0x20000000 0x0 0x20000000 0x0 0x0f000000>;
-			dma-ranges = <0x42000000 0x0 0x80000000 0x0 0x80000000 0x0 0x40000000>;
-			dma-coherent;
-			interrupt-map-mask = <0 0 0 7>;
-			interrupt-map = <0 0 0 1 &gic 0 0 GIC_SPI 0x71 IRQ_TYPE_LEVEL_HIGH>,
-					<0 0 0 2 &gic 0 0 GIC_SPI 0x70 IRQ_TYPE_LEVEL_HIGH>,
-					<0 0 0 3 &gic 0 0 GIC_SPI 0x6f IRQ_TYPE_LEVEL_HIGH>,
-					<0 0 0 4 &gic 0 0 GIC_SPI 0x6e IRQ_TYPE_LEVEL_HIGH>;
-			interrupts = <GIC_SPI 0x43 IRQ_TYPE_LEVEL_HIGH>;
-			interrupt-names = "msi";
-			status = "okay";
-		};
-
-		pcie1: pcie@15202000 {
-			compatible = "zte,zx279133-pcie";
-			device_type = "pci";
-			#address-cells = <3>;
-			#size-cells = <2>;
-			#interrupt-cells = <1>;
-			linux,pci-domain = <1>;
-			bus-range = <0x00 0xff>;
-			num-lanes = <1>;
-			max-link-speed = <2>;
-			pinctrl-names = "default";
-			pinctrl-0 = <&pcie1_pins>;
-			reg = <0x0 0x15202000 0x0 0x2000>,
-			      <0x0 0x15204000 0x0 0x1000>,
-			      <0x0 0x1f400000 0x0 0x400000>,
-			      <0x0 0x3f800000 0x0 0x800000>,
-			      <0x0 0x10e10000 0x0 0x10000>,
-			      <0x0 0x10e00000 0x0 0x10000>;
-			reg-names = "csr", "phy", "dbi", "config", "top", "sys";
-			ranges = <0x01000000 0x0 0x3f000000 0x0 0x3f000000 0x0 0x00100000>,
-				 <0x02000000 0x0 0x30000000 0x0 0x30000000 0x0 0x0f000000>;
-			dma-ranges = <0x42000000 0x0 0x80000000 0x0 0x80000000 0x0 0x40000000>;
-			dma-coherent;
-			interrupt-map-mask = <0 0 0 7>;
-			interrupt-map = <0 0 0 1 &gic 0 0 GIC_SPI 0xa4 IRQ_TYPE_LEVEL_HIGH>,
-					<0 0 0 2 &gic 0 0 GIC_SPI 0xa3 IRQ_TYPE_LEVEL_HIGH>,
-					<0 0 0 3 &gic 0 0 GIC_SPI 0xa2 IRQ_TYPE_LEVEL_HIGH>,
-					<0 0 0 4 &gic 0 0 GIC_SPI 0xa1 IRQ_TYPE_LEVEL_HIGH>;
-			interrupts = <GIC_SPI 0x76 IRQ_TYPE_LEVEL_HIGH>;
-			interrupt-names = "msi";
-			status = "okay";
 		};
 	};
 };
@@ -206,24 +162,17 @@
 	status = "okay";
 };
 
+/* OEM S45BSP_power_and_driver_cap writes 0x10e20058=0x228420a2 for vid=2. */
 &pinctrl {
 	zte,pad-cfg = <0x58 0x228420a2>;
-
-	pcie0_pins: pcie0-pins {
-		function = "pcie0";
-		pins = "p4-2", "p4-3";
-	};
-
-	pcie1_pins: pcie1-pins {
-		function = "pcie1";
-		pins = "p4-4", "p4-5";
-	};
 };
 
+/* Drop p0-9 from pwm_pins because gpio0.10 drives the PWR LED. */
 &pwm_pins {
 	pins = "p0-13";
 };
 
+/* RTL8221B-VB-CG 2.5G PHY at MDIO1 PHY5 with hardware-offloaded LAN1 LED0. */
 &mdio1 {
 	status = "okay";
 
@@ -285,7 +234,9 @@
 			#address-cells = <1>;
 			#size-cells = <1>;
 
-			/* Non-destructive dual-boot layout matching stock SK-D847N SPI-NAND */
+			/* Non-destructive dual-boot layout matching SK-D847N stock China Mobile flash:
+			 * all stock partitions remain read-only; ImmortalWrt uses kernel1 @ 0x2200000
+			 * (labeled "kernel") and plugin_data @ 0x9c00000 (labeled "ubi"). */
 			partition@0 {
 				label = "u-boot";
 				reg = <0x00000000 0x00200000>;
@@ -298,7 +249,6 @@
 				read-only;
 			};
 
-			/* Stock kernel1 slot used for ZWRT raw FIT kernel */
 			partition@2200000 {
 				label = "kernel";
 				reg = <0x02200000 0x02000000>;
@@ -358,7 +308,6 @@
 				read-only;
 			};
 
-			/* Stock plugin_data (96 MiB) repurposed as dynamic UBI */
 			partition@9c00000 {
 				compatible = "linux,ubi";
 				label = "ubi";
@@ -372,4 +321,25 @@
 			};
 		};
 	};
+};
+
+&msi0 {
+	status = "okay";
+};
+
+&pcie0 {
+	status = "okay";
+};
+
+&msi1 {
+	status = "okay";
+};
+
+&pcie1 {
+	status = "okay";
+};
+
+&woe {
+	memory-region = <&woe_ddr_reserved>;
+	status = "okay";
 };

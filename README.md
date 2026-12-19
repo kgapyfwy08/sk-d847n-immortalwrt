@@ -1,24 +1,25 @@
-# Skyworth SK-D847N ZWRT / ImmortalWrt (Linux 7.3.7 + Native PON + MT7916 Wi-Fi 6)
+# Skyworth SK-D847N ZWRT / ImmortalWrt (Linux 7.3.8 + Native PON + MT7916 0-CPU WOE Wi-Fi 6)
 
-中国移动 **创维 SK-D847N** (`ZX279133` 双核 A53 @ 1.0 GHz + 512 MiB DDR3 + 256 MiB SPI-NAND + 2.5G RTL8221B + GN28L95 BOSA + MT7916AN 双频 Wi-Fi 6) 的 **ZWRT (ImmortalWrt 25.12.1 + Linux 7.3.7)** 完整适配项目.
+中国移动 **创维 SK-D847N** (`ZX279133` 双核 A53 @ 1.0 GHz + 512 MiB DDR3 + 256 MiB SPI-NAND + 2.5G RTL8221B + GN28L95 BOSA + MT7916AN 双频 Wi-Fi 6) 的 **ZWRT (ImmortalWrt 25.12.1 + Linux 7.3.8)** 完整适配项目.
 
-本项目基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT), 移植并合入了自研主线 `pcie-zx279133` 驱动、Linux 7.3 树内 `mt7915e` Wi-Fi 6 无线栈以及本机出厂射频校准热插拔提取机制, 并保持 **无损双系统方案**: 完整保留原厂 `u-boot` / `kernel0` / `others` / `parameter tags` / `usercfg` / `middleware` / `wlan` 等所有关键分区 (`read-only`), 仅使用原厂空闲的 `kernel` (`0x2200000`, 32 MiB) 与 `ubi` (`0x9c00000`, 96 MiB), 随时可在 U-Boot 一条命令切回原厂系统.
+本项目基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT), 零内核补丁直接复用上游原生 `mac80211/mt76` (**0-CPU WOE 硬件无线卸载** + `D-21` 二层硬件桥接 + `WOE direct-TUN` 快路径), 移除存在兼容性问题的默认 `Design` 主题并回归稳定简洁的官方 `Bootstrap` 主题, 并坚持 **无损双系统方案**: 完整保留原厂 `u-boot` / `kernel0` / `others` / `parameter tags` / `usercfg` / `middleware` / `wlan` 等所有关键分区 (`read-only`), 仅使用原厂空闲的 `kernel` (`0x2200000`, 32 MiB) 与 `ubi` (`0x9c00000`, 96 MiB), 随时可在 U-Boot 一条命令切回原厂系统.
 
 ---
 
-## 功能支持状态 (v2.0.0)
+## 功能支持状态 (v3.0.0)
 
 | 模块 | 状态 | 说明 |
 | --- | --- | --- |
-| CPU / 内存 / NAND | 正常 | ZX279133 2x Cortex-A53 @ 1.0 GHz, 512 MiB DDR3, 256 MiB SPI-NAND, 片内温度传感器 |
-| 文件系统 (UBI + SquashFS) | 正常 | `SquashFS-XZ` 只读根 (`/rom`, 9.0 MiB) + `UBIFS` 自动扩容可写 `/overlay` (~70.7 MiB), 坏块跳过 + 磨损均衡 + `firstboot` |
+| CPU / 内存 / NAND | 正常 | ZX279133 2x Cortex-A53 @ 1.0 GHz, 512 MiB DDR3 (含 32 MiB `se-ddr` + 32 MiB `woe-ddr`), 256 MiB SPI-NAND, 片内温度传感器 |
+| 文件系统 (UBI + SquashFS) | 正常 | `SquashFS-XZ` 只读根 (`/rom`, ~10.0 MiB) + `UBIFS` 自动扩容可写 `/overlay` (~70 MiB), 坏块跳过 + 磨损均衡 + `firstboot` |
 | 原生光口 PON + BOSA | 正常 | 原生 `/dev/zte-pon` (10G XG-PON / GPON / 10G-EPON) + `GN28L95` I2C DDM (`0x50`/`0x51`) + `luci-app-zte-pon` 中文管理界面 |
 | 有线网络 & NPU 硬件加速 | 正常 | 1x 2.5G (`RTL8221B`, LAN1) + 3x 1G (LAN2-4), 自动读取原厂 MAC; `fw4` 默认开启 `flags offload` NPU 硬件流表 + Smart SQM (`luci-app-zte-sqm`) |
-| 硬件加解密与随机数 | 正常 | BTTL SEC 硬件加解密引擎 (`/dev/crypto`) + 硬件 TRNG 真随机数 |
-| PCIe 与 Wi-Fi 6 (MT7916AN) | 正常 | 自研 `pcie-zx279133` 主线驱动 + 原生 PCIe MSI 边沿中断 + Linux 7.3.7 树内 `mt7915e`; 2.4G `HE20` + 5G `HE80`/`HE160` (`CN` 国家码已解锁, 28 dBm); 内置双核 IRQ 分核 (`mt7915e-hif` -> CPU1) 与全口 RPS / Packet Steering 调优 |
-| 本机出厂校准 & 真实 MAC | 自动 | 启动时通过 `/etc/hotplug.d/firmware/11-mt7916-caldata` 自动从原厂只读 `wlan` 分区提取本机 4 KiB `MT7916_EEPROM.bin`, 保留独立射频校准与真实 MAC |
+| 硬件加解密与随机数 | 正常 | BTTL SEC 硬件加解密引擎 (`/dev/crypto`, kTLS 优化) + 硬件 TRNG 真随机数 |
+| Wi-Fi 6 (MT7916AN) & 0-CPU WOE | 正常 | 原生 `mac80211/mt76` (`kmod-mt7915e`) + 双 PCIe MSI + **ZX279133 0-CPU WOE 硬件无线卸载** + `D-21` 二层硬件桥接 + 硬件 BA Reorder + `WOE direct-TUN`; 2.4G `HE40` + 5G `HE160` (`CN` 国家码已解锁, 28 dBm); 实机 `2.5G LAN <-> 5G HE160` 峰值 **`1.65 Gbps`** / 均值 **`1.40 Gbps`**, 路由器 CPU **`97% idle`** |
+| 本机出厂校准 & 真实 MAC | 自动 | 启动时通过上游只读 `zte-wlan-caldata` 自动从原厂只读 `"wlan"` JFFS2 分区提取本机 4 KiB `MT7916_EEPROM.bin`, 保留独立射频校准与真实 BSSID |
+| 默认 LuCI 主题 | Bootstrap | 已移除上游默认 `luci-theme-design`, 使用官方 `luci-theme-bootstrap`; 从旧版 `v2.x` 保留配置升级时会自动无缝迁移回 `bootstrap` |
 | 预装实用内核模块 | 内置 | `kmod-npu-tun`, `kmod-wireguard`, `kmod-nft-tproxy`, `kmod-nft-socket`, `kmod-nft-fullcone`, `kmod-tcp-bbr`, `kmod-fs-{ext4,vfat,exfat,ntfs3}`, `kmod-usb-net-{rndis,cdc-ncm,cdc-ether}` |
-| LED 指示灯与 USB | 正常 | 电源 / PON / LOS / 网络 / LAN1-4 / WLAN / WPS / USB 全部映射; USB 2.0/3.0 主控与 U 盘存储正常 |
+| LED 指示灯与 USB | 正常 | 电源 / PON / LOS / 网络 / LAN1-4 / WLAN (`phy0tpt`) / WPS / USB (`usbport`) 全部按 SK-D847N 丝印映射; USB 2.0/3.0 主控与 U 盘存储正常 |
 | `sysupgrade` 在线升级 | 正常 | 支持 LuCI 网页与 SSH `sysupgrade` 一键升级 (`sk-d847n-zwrt-sysupgrade.bin`), 不触碰原厂分区 |
 | 语音 FXS | 未启用 | 暂无开源驱动 |
 
@@ -61,16 +62,14 @@
 
 ---
 
-## 安装方式 B: 从 v1.2.x 无痛升级到 v2.0.0 (无需再接 TTL)
+## 安装方式 B: 在线升级 (无需再接 TTL)
 
-因为 v2.0.0 延续了与 v1.2.x 完全一致的 `kernel @ 0x2200000` + `ubi @ 0x9c00000` 分区偏移:
-
-- **注意**: 若 v1.2.x 的 `boot_imm` 中 `nand read` 长度小于 `0x900000` (如 `0xa00000` = 10 MiB 已足够加载当前 8.0 MiB 内核, 无需修改 U-Boot 变量).
-- 直接上传 `sk-d847n-zwrt-sysupgrade.bin` 并执行 **不保留配置升级** (跨分支架构变更必须 `-n`):
+- **从 `v2.0.x` 升级到 `v3.0.0`**: 支持直接 **保留配置** 升级 (内置 `99-sk-d847n-theme` 会自动把原 `Design` 主题迁移到 `Bootstrap`):
   ```bash
-  sysupgrade -n /tmp/sk-d847n-zwrt-sysupgrade.bin
+  sysupgrade /tmp/sk-d847n-zwrt-sysupgrade.bin
   ```
-  或在 LuCI `系统` -> `备份与升级` 上传并**取消勾选"保留配置"**.
+  或在 LuCI `系统` -> `备份与升级` 上传 `sk-d847n-zwrt-sysupgrade.bin`.
+- **从 `v1.2.x` 跨版本升级到 `v3.0.0`**: 因底层架构差异较大, 请使用 **不保留配置** 升级 (`sysupgrade -n`, 或在 LuCI 取消勾选「保留配置」).
 
 ---
 
@@ -78,7 +77,7 @@
 
 ### 使用电口 (`lan1`~`lan4`) 拨号 PPPoE 时, Wi-Fi 正常但有线 HTTP/HTTPS 卡死
 
-- **原因**: ZX279133 NPU 硬件微码在光猫多口模式 (`multi_port_mode`) 下仅支持 `pon` 光口做 PPPoE 硬件封装与解封装. 当使用电口 (`lan1`~`lan4`) 作为 WAN 拨号 PPPoE 并开启默认 **硬件流量卸载** (`flow_offloading_hw='1'`) 时, 有线流在握手完成后可能触发半边流误卸载导致 HTTPS 超时黑洞 (Wi-Fi 不经过硬件流表所以不受影响).
+- **原因**: ZX279133 NPU 硬件微码在光猫多口模式 (`multi_port_mode`) 下仅支持 `pon` 光口做 PPPoE 硬件封装与解封装. 当使用电口 (`lan1`~`lan4`) 作为 WAN 拨号 PPPoE 并开启默认 **硬件流量卸载** (`flow_offloading_hw='1'`) 时, 有线流在握手完成后可能触发半边流误卸载导致 HTTPS 超时黑洞 (Wi-Fi 不经过该路径所以不受影响).
 - **解决方法**: 关闭 **硬件流量卸载**, 仅保留 **软件流量卸载** (`flow_offloading='1'`, 双核 A53 跑软件流表即可轻松吃满千兆电口 PPPoE):
   - **LuCI 网页**: `网络` -> `防火墙` -> `路由/NAT 卸载` -> 保留勾选「软件流量卸载」, **取消勾选「硬件流量卸载」**, 点击保存并应用.
   - **SSH 命令行**:
@@ -117,12 +116,12 @@ chmod +x scripts/build-zwrt.sh
 ./scripts/build-zwrt.sh
 ```
 
-脚本会自动拉取锁定的 `fxfall/ZWRT` 提交 (`a7cadb833aaa82de3d399e8c871a3a13ad7b1568`), 应用 `zwrt/patches/` 与 `zwrt/overlay/`, 编译并输出全部固件与 `SHA256SUMS` 到 `out/`.
+脚本会自动拉取锁定的 `fxfall/ZWRT` 提交 (`7e5ef9ddf22a8ab1bd05dc63e9b042f67e4aef3a`), 应用 `zwrt/overlay/`, 编译并输出全部固件与 `SHA256SUMS` 到 `out/`.
 
 ---
 
 ## 致谢
 
-- [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZX279133 主线 Linux 7.3 移植、原生 PON/BOSA、NPU Offload/SQM 与 BTTL SEC 驱动
+- [fxfall/ZWRT](https://github.com/fxfall/ZWRT) — ZX279133 主线 Linux 7.3 移植、0-CPU WOE 硬件无线卸载、原生 PON/BOSA、NPU Offload/SQM 与 BTTL SEC 驱动
 - [ImmortalWrt](https://github.com/immortalwrt/immortalwrt) & [OpenWrt](https://github.com/openwrt/openwrt)
 - `docs/zx279133_pcie_spec.md` — ZX279133 双口 PCIe 控制器逆向笔记

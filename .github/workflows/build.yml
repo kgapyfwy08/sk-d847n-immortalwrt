@@ -1,4 +1,4 @@
-name: Build SK-D847N ZWRT Firmware (Linux 7.3.7)
+name: Build SK-D847N ZWRT Firmware (Linux 7.3.8 + 0-CPU WOE)
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
           restore-keys: |
             zwrt-dl-
 
-      - name: Build ZWRT Linux 7.3.7 firmware for SK-D847N
+      - name: Build ZWRT Linux 7.3.8 firmware for SK-D847N
         run: |
           chmod +x scripts/build-zwrt.sh
           ./scripts/build-zwrt.sh
@@ -55,7 +55,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: sk-d847n-zwrt-7.3.7
+          name: sk-d847n-zwrt-7.3.8
           path: |
             out/sk-d847n-zwrt-initramfs.itb
             out/sk-d847n-zwrt-sysupgrade.bin

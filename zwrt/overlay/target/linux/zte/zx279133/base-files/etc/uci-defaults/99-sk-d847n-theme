@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Ensure Skyworth SK-D847N falls back to Bootstrap if saved config pointed to
+# the removed Design theme across a config-preserving sysupgrade.
+
+. /lib/functions.sh
+
+[ "$(board_name)" = "skyworth,sk-d847n" ] || exit 0
+
+current="$(uci -q get luci.main.mediaurlbase)"
+if [ "$current" = "/luci-static/design" ] && [ ! -d /www/luci-static/design ]; then
+	uci -q set luci.main.mediaurlbase='/luci-static/bootstrap'
+	uci -q commit luci
+fi
+
+exit 0
