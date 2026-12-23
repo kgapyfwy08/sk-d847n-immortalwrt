@@ -1,5 +1,18 @@
 # Skyworth SK-D847N ZWRT / ImmortalWrt (Linux 7.3.8 + Native PON + MT7916 0-CPU WOE Wi-Fi 6)
 
+> [!IMPORTANT]
+> **维护说明与上游建议 — 上游 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 已官方原生支持 `skyworth_sk-d847n`**
+>
+> 上游 **[fxfall/ZWRT](https://github.com/fxfall/ZWRT)** (当前位于 `next` 分支, 已实机验证) 现已**官方原生支持 `skyworth_sk-d847n` (中国移动版 `vid=2`)**, 完整涵盖多制式 10G PON + 2.5G RTL8221B + 3x1G + 双 USB + MT7916 Wi-Fi 6 (**0-CPU WOE 硬件卸载**), 并采用更优雅的 **TTL 免改 U-Boot 环境变量 (`zxboot-ubi`, `196 MiB` UBI)** 方案.
+>
+> 鉴于上游已经把核心工作全部完成, 后续会**减少在本仓库上投入的维护时间** (转为低频 / 随缘维护):
+> - **推荐方式 (自编译最新上游)**: 上游目前仅提供源码、未发布预编译 Release 镜像; 具备编译环境且想第一时间跟进最新特性与 `196 MiB` 大分区的用户, 推荐直接从 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 自行编译 `skyworth_sk-d847n` 并按上游 TTL 教程刷入.
+> - **现成预编译镜像**: 若暂时不想自行编译, 本仓库 [Releases](https://github.com/kgapyfwy08/sk-d847n-immortalwrt/releases) 中的 **`v3.0.0`** 预编译固件 (Linux 7.3.8 + 0-CPU WOE 硬件无线卸载 + Bootstrap 主题 + 无损双系统) 仍可直接使用.
+> - **跨分支迁移注意事项 (防变砖!)**:
+>   - 本仓库使用 **自定义 U-Boot `boot_imm` + 原始 FIT `kernel` (`@ 0x2200000`) + `96 MiB` `ubi` (`@ 0x9c00000`)**, 与上游的 **`zxboot-ubi` (`0x99999999` 封装头) + `196 MiB` UBI** 分区及启动格式**不兼容**.
+>   - **切勿直接在本仓库固件中通过 LuCI / `sysupgrade` 刷入上游编译的 `sysupgrade.bin`!**
+>   - 如需迁移至上游方案, 请先经 TTL 进入 U-Boot 恢复默认引导 (`setenv bootcmd 'zxboot'; saveenv`), 再严格按照上游 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 的 SK-D847N TTL 刷机教程重新刷入.
+
 中国移动 **创维 SK-D847N** (`ZX279133` 双核 A53 @ 1.0 GHz + 512 MiB DDR3 + 256 MiB SPI-NAND + 2.5G RTL8221B + GN28L95 BOSA + MT7916AN 双频 Wi-Fi 6) 的 **ZWRT (ImmortalWrt 25.12.1 + Linux 7.3.8)** 完整适配项目.
 
 本项目基于 [fxfall/ZWRT](https://github.com/fxfall/ZWRT), 零内核补丁直接复用上游原生 `mac80211/mt76` (**0-CPU WOE 硬件无线卸载** + `D-21` 二层硬件桥接 + `WOE direct-TUN` 快路径), 移除存在兼容性问题的默认 `Design` 主题并回归稳定简洁的官方 `Bootstrap` 主题, 并坚持 **无损双系统方案**: 完整保留原厂 `u-boot` / `kernel0` / `others` / `parameter tags` / `usercfg` / `middleware` / `wlan` 等所有关键分区 (`read-only`), 仅使用原厂空闲的 `kernel` (`0x2200000`, 32 MiB) 与 `ubi` (`0x9c00000`, 96 MiB), 随时可在 U-Boot 一条命令切回原厂系统.
